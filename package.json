@@ -1,0 +1,49 @@
+{
+  "name": "chordly",
+  "version": "1.0.0",
+  "description": "A beautiful browser-based ambient chord pad for musicians and singers. Play any chord, hear it as a lush continuous pad, sing over it.",
+  "main": "chord-player.html",
+  "keywords": [
+    "music",
+    "chords",
+    "ambient",
+    "pad",
+    "synthesizer",
+    "web-audio",
+    "omnichord",
+    "musician",
+    "singer",
+    "instrument",
+    "browser",
+    "no-dependencies"
+  ],
+  "author": {
+    "name": "Chordly",
+    "url": "https://github.com/jaskrninlove/chordly"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jaskrninlove/chordly.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jaskrninlove/chordly/issues"
+  },
+  "homepage": "https://github.com/jaskrninlove/chordly#readme",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "serve": "npx serve .",
+    "open": "open http://localhost:8080/chord-player.html"
+  },
+  "devDependencies": {},
+  "dependencies": {},
+  "engines": {
+    "node": ">=14.0.0"
+  },
+  "browserslist": [
+    "last 2 Chrome versions",
+    "last 2 Firefox versions",
+    "last 2 Safari versions",
+    "last 2 Edge versions"
+  ]
+}

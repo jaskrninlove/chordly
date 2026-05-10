@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chordly — Play & Sing</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+  :root{
+    --bg:#0a0a0f;
+    --bg2:#12121a;
+    --bg3:#1a1a26;
+    --glass:rgba(255,255,255,0.04);
+    --glass-border:rgba(255,255,255,0.10);
+    --glass-hover:rgba(255,255,255,0.08);
+    --accent:#a78bfa;
+    --accent2:#818cf8;
+    --accent3:#38bdf8;
+    --text:#f8fafc;
+    --text2:#94a3b8;
+    --text3:#475569;
+    --radius:16px;
+    --radius-sm:10px;
+    --radius-lg:24px;
+  }
+
+  body{
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+
+  /* Ambient bg blobs */
+  .ambient{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+  .blob{position:absolute;border-radius:50%;filter:blur(120px);opacity:0.18}
+  .blob1{width:600px;height:600px;background:#7c3aed;top:-200px;left:-200px;animation:drift1 18s ease-in-out infinite}
+  .blob2{width:500px;height:500px;background:#1d4ed8;bottom:-150px;right:-150px;animation:drift2 22s ease-in-out infinite}
+  .blob3{width:400px;height:400px;background:#0e7490;top:40%;left:40%;animation:drift3 25s ease-in-out infinite}
+
+  @keyframes drift1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(60px,40px) scale(1.08)}}
+  @keyframes drift2{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-40px,-60px) scale(1.06)}}
+  @keyframes drift3{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(-50px,30px) scale(0.94)}66%{transform:translate(40px,-40px) scale(1.05)}}
+
+  /* Layout */
+  .app{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
+
+  /* Nav */
+  nav{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:20px 40px;
+    background:rgba(10,10,15,0.7);
+    backdrop-filter:blur(20px);
+    -webkit-backdrop-filter:blur(20px);
+    border-bottom:1px solid var(--glass-border);
+    position:sticky;top:0;z-index:100;
+  }
+  .logo{
+    font-size:22px;font-weight:700;letter-spacing:-0.5px;
+    background:linear-gradient(135deg,#a78bfa,#38bdf8);
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  }
+  .logo span{font-weight:300;color:var(--text2);-webkit-text-fill-color:var(--text2)}
+  .nav-right{display:flex;align-items:center;gap:12px}
+  .nav-pill{
+    font-size:13px;color:var(--text2);padding:6px 14px;border-radius:20px;
+    border:1px solid var(--glass-border);background:var(--glass);cursor:pointer;
+    transition:all 0.2s;
+  }
+  .nav-pill:hover{background:var(--glass-hover);color:var(--text)}
+  .nav-pill.active{background:rgba(167,139,250,0.15);border-color:rgba(167,139,250,0.4);color:var(--accent)}
+  .icon{
+    vertical-align: middle;
+    display: inline-block;
+    color: var(--text2);
+  }
+  
+  /* Hero */
+  .hero{text-align:center;padding:60px 20px 40px}
+  .hero h1{
+    font-size:clamp(32px,5vw,58px);font-weight:700;letter-spacing:-2px;line-height:1.1;
+    background:linear-gradient(135deg,#fff 30%,#a78bfa 70%,#38bdf8 100%);
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+    margin-bottom:16px;
+    
+  }
+  .hero p{font-size:16px;color:var(--text2);max-width:500px;margin:0 auto 28px;line-height:1.6}
+  .status-bar{
+    display:inline-flex;align-items:center;gap:8px;
+    padding:8px 20px;border-radius:30px;
+    background:var(--glass);border:1px solid var(--glass-border);
+    font-size:13px;color:var(--text2);
+    backdrop-filter:blur(10px);
+  }
+  .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;animation:pulse 2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.5;transform:scale(0.8)}}
+
+  /* Playing indicator */
+  .playing-now{
+    text-align:center;padding:16px 20px;
+    transition:all 0.3s;
+  }
+  .chord-display{
+    font-size:clamp(48px,8vw,88px);font-weight:700;letter-spacing:-3px;
+    background:linear-gradient(135deg,#a78bfa,#38bdf8);
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+    min-height:100px;display:flex;align-items:center;justify-content:center;
+    transition:all 0.2s;
+  }
+  .chord-name-sub{font-size:14px;color:var(--text3);margin-top:4px;letter-spacing:0.5px;text-transform:uppercase}
+
+  /* Controls bar */
+  .controls{
+    display:flex;align-items:center;justify-content:center;gap:20px;
+    padding:12px 20px;flex-wrap:wrap;
+  }
+  .ctrl-group{display:flex;align-items:center;gap:8px}
+  .ctrl-label{font-size:12px;color:var(--text3);letter-spacing:0.5px;text-transform:uppercase;white-space:nowrap}
+  .slider{
+    -webkit-appearance:none;appearance:none;
+    width:100px;height:3px;border-radius:2px;
+    background:var(--glass-border);outline:none;cursor:pointer;
+  }
+  .slider::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;
+    width:14px;height:14px;border-radius:50%;
+    background:var(--accent);cursor:pointer;
+    box-shadow:0 0 0 3px rgba(167,139,250,0.2);
+  }
+  .slider::-moz-range-thumb{
+    width:14px;height:14px;border-radius:50%;border:none;
+    background:var(--accent);cursor:pointer;
+  }
+  .ctrl-val{font-size:12px;color:var(--text2);min-width:28px;text-align:center}
+  .wave-btn{
+    display:flex;align-items:center;gap:6px;padding:6px 14px;border-radius:8px;
+    border:1px solid var(--glass-border);background:var(--glass);
+    font-size:12px;color:var(--text2);cursor:pointer;transition:all 0.2s;font-family:inherit;
+  }
+  .wave-btn.active{background:rgba(167,139,250,0.15);border-color:rgba(167,139,250,0.5);color:var(--accent)}
+  .wave-btn:hover{background:var(--glass-hover);color:var(--text)}
+
+  /* Main grid */
+  .main{
+    flex:1;padding:20px 40px 40px;
+    max-width:1200px;margin:0 auto;width:100%;
+  }
+
+  /* Key selector */
+  .section-label{
+    font-size:11px;color:var(--text3);letter-spacing:1px;text-transform:uppercase;
+    margin-bottom:12px;padding-left:4px;
+  }
+  .key-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:32px;align-items:center}
+  .key-btn{
+    padding:7px 16px;border-radius:8px;font-size:13px;font-weight:500;
+    border:1px solid var(--glass-border);background:var(--glass);
+    color:var(--text2);cursor:pointer;transition:all 0.18s;font-family:inherit;
+  }
+  .key-btn:hover{background:var(--glass-hover);color:var(--text);border-color:rgba(255,255,255,0.18)}
+  .key-btn.active{
+    background:linear-gradient(135deg,rgba(167,139,250,0.25),rgba(56,189,248,0.15));
+    border-color:rgba(167,139,250,0.6);color:var(--accent);
+  }
+
+  /* Chord grid rows */
+  .chord-section{margin-bottom:32px}
+  .chord-row{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(90px,1fr));
+    gap:10px;
+  }
+
+  /* Chord card */
+  .chord-card{
+    position:relative;overflow:hidden;
+    padding:18px 12px 16px;border-radius:var(--radius);
+    border:1px solid var(--glass-border);
+    background:var(--glass);
+    backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);
+    cursor:pointer;
+    transition:all 0.18s cubic-bezier(0.34,1.56,0.64,1);
+    text-align:center;
+    user-select:none;
+  }
+  .chord-card::before{
+    content:'';position:absolute;inset:0;
+    background:linear-gradient(135deg,rgba(255,255,255,0.06),transparent);
+    pointer-events:none;
+  }
+  .chord-card:hover{
+    transform:translateY(-3px) scale(1.03);
+    border-color:rgba(167,139,250,0.4);
+    background:var(--glass-hover);
+    box-shadow:0 12px 40px rgba(0,0,0,0.4),0 0 0 1px rgba(167,139,250,0.2);
+  }
+  .chord-card:active{transform:scale(0.97)}
+  .chord-card.playing{
+    border-color:var(--accent);
+    background:rgba(167,139,250,0.12);
+    box-shadow:0 0 30px rgba(167,139,250,0.3),0 8px 24px rgba(0,0,0,0.3);
+    animation:ring 0.4s ease-out;
+  }
+  @keyframes ring{0%{box-shadow:0 0 0 0 rgba(167,139,250,0.6)}100%{box-shadow:0 0 30px rgba(167,139,250,0.3),0 8px 24px rgba(0,0,0,0.3)}}
+
+  .chord-card.minor{border-color:rgba(56,189,248,0.2)}
+  .chord-card.minor:hover{border-color:rgba(56,189,248,0.5);background:rgba(56,189,248,0.06)}
+  .chord-card.minor.playing{border-color:var(--accent3);background:rgba(56,189,248,0.1);box-shadow:0 0 30px rgba(56,189,248,0.3)}
+
+  .chord-card.dim{border-color:rgba(251,191,36,0.2)}
+  .chord-card.dim:hover{border-color:rgba(251,191,36,0.4)}
+  .chord-card.dim.playing{border-color:#fbbf24;box-shadow:0 0 30px rgba(251,191,36,0.25)}
+
+  .chord-root{font-size:15px;font-weight:700;letter-spacing:-0.5px;color:var(--text);line-height:1}
+  .chord-type{font-size:11px;color:var(--text3);margin-top:4px;letter-spacing:0.3px}
+  .chord-numeral{
+    position:absolute;top:7px;right:9px;
+    font-size:9px;color:var(--text3);letter-spacing:0.5px;
+  }
+
+  /* Ripple */
+  .ripple{
+    position:absolute;border-radius:50%;
+    background:rgba(167,139,250,0.35);
+    transform:scale(0);animation:rippleAnim 0.5s ease-out forwards;
+    pointer-events:none;
+  }
+  @keyframes rippleAnim{to{transform:scale(4);opacity:0}}
+
+  /* Waveform visualizer */
+  .viz-wrap{
+    background:var(--glass);border:1px solid var(--glass-border);
+    border-radius:var(--radius-lg);overflow:hidden;
+    margin-bottom:24px;backdrop-filter:blur(10px);
+  }
+  canvas#viz{display:block;width:100%;height:70px}
+
+  /* Footer */
+  footer{
+    text-align:center;padding:24px;
+    border-top:1px solid var(--glass-border);
+    font-size:12px;color:var(--text3);
+  }
+
+  /* Tooltip */
+  .tooltip{
+    position:fixed;pointer-events:none;
+    background:rgba(20,20,30,0.95);border:1px solid var(--glass-border);
+    padding:6px 12px;border-radius:8px;font-size:12px;color:var(--text);
+    backdrop-filter:blur(10px);z-index:999;opacity:0;transition:opacity 0.15s;
+    white-space:nowrap;
+  }
+
+  /* Sustain btn */
+  .sustain-btn{
+    padding:7px 16px;border-radius:8px;font-size:12px;
+    border:1px solid var(--glass-border);background:var(--glass);
+    color:var(--text2);cursor:pointer;transition:all 0.2s;font-family:inherit;
+    display:flex;align-items:center;gap:6px;
+  }
+  .sustain-btn.on{background:rgba(34,197,94,0.15);border-color:rgba(34,197,94,0.5);color:#22c55e}
+  .sustain-btn:hover{background:var(--glass-hover);color:var(--text)}
+
+  @media(max-width:640px){
+    nav{padding:16px 20px}
+    .main{padding:16px 16px 32px}
+    .hero{padding:40px 16px 24px}
+    .controls{gap:12px}
+    .chord-row{grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:7px}
+  }
+</style>
+</head>
+<body>
+
+<div class="ambient">
+  <div class="blob blob1"></div>
+  <div class="blob blob2"></div>
+  <div class="blob blob3"></div>
+</div>
+
+<div class="app">
+  <nav>
+    <div class="logo">Chord<span>ly</span></div>
+    <div class="nav-right">
+      <a href="https://github.com/jaskrninlove" target="_blank" rel="noopener noreferrer" class="icon-link">
+                <svg class="icon" aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M12 1.95068C17.525 1.95068 22 6.42568 22 11.9507C21.9995 14.0459 21.3419 16.0883 20.1198 17.7902C18.8977 19.4922 17.1727 20.768 15.1875 21.4382C14.6875 21.5382 14.5 21.2257 14.5 20.9632C14.5 20.6257 14.5125 19.5507 14.5125 18.2132C14.5125 17.2757 14.2 16.6757 13.8375 16.3632C16.0625 16.1132 18.4 15.2632 18.4 11.4257C18.4 10.3257 18.0125 9.43818 17.375 8.73818C17.475 8.48818 17.825 7.46318 17.275 6.08818C17.275 6.08818 16.4375 5.81318 14.525 7.11318C13.725 6.88818 12.875 6.77568 12.025 6.77568C11.175 6.77568 10.325 6.88818 9.525 7.11318C7.6125 5.82568 6.775 6.08818 6.775 6.08818C6.225 7.46318 6.575 8.48818 6.675 8.73818C6.0375 9.43818 5.65 10.3382 5.65 11.4257C5.65 15.2507 7.975 16.1132 10.2 16.3632C9.9125 16.6132 9.65 17.0507 9.5625 17.7007C8.9875 17.9632 7.55 18.3882 6.65 16.8757C6.4625 16.5757 5.9 15.8382 5.1125 15.8507C4.275 15.8632 4.775 16.3257 5.125 16.5132C5.55 16.7507 6.0375 17.6382 6.15 17.9257C6.35 18.4882 7 19.5632 9.5125 19.1007C9.5125 19.9382 9.525 20.7257 9.525 20.9632C9.525 21.2257 9.3375 21.5257 8.8375 21.4382C6.8458 20.7752 5.11342 19.502 3.88611 17.799C2.65881 16.096 1.9989 14.0498 2 11.9507C2 6.42568 6.475 1.95068 12 1.95068Z" fill="currentColor"/>
+                </svg>
+              </a>
+    </div>
+  </nav>
+
+  <div class="hero">
+    <h1>Play Any Chord.<br>Sing Anything.</h1>
+    <p>Tap a chord, hear it instantly. Your personal omnichord — no instrument needed.</p>
+    <div class="status-bar">
+      <div class="dot"></div>
+      <span id="status-txt">Ready — tap any chord to begin</span>
+    </div>
+  </div>
+
+  <div class="playing-now">
+    <div class="chord-display" id="chord-display">—</div>
+    <div class="chord-name-sub" id="chord-name-sub">tap a chord below</div>
+  </div>
+
+  <div class="controls">
+    <div class="ctrl-group">
+      <span class="ctrl-label">Volume</span>
+      <input type="range" class="slider" id="vol" min="0" max="100" value="70" oninput="updateVol(this.value)">
+      <span class="ctrl-val" id="vol-val">70</span>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Octave</span>
+      <input type="range" class="slider" id="oct" min="2" max="5" value="3" step="1" oninput="updateOct(this.value)">
+      <span class="ctrl-val" id="oct-val">3</span>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Attack</span>
+      <input type="range" class="slider" id="attack" min="0.2" max="6" value="2" step="0.1" oninput="updateAttack(this.value)">
+      <span class="ctrl-val" id="attack-val">2s</span>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Tremolo</span>
+      <input type="range" class="slider" id="lfo" min="0" max="1" value="0.22" step="0.01" oninput="updateLfo(this.value)">
+      <span class="ctrl-val" id="lfo-val">0.22</span>
+    </div>
+    <div class="ctrl-group" style="gap:6px">
+      <button class="wave-btn active" id="preset-strings" onclick="setPreset('strings')">🎻 Strings</button>
+      <button class="wave-btn" id="preset-choir" onclick="setPreset('choir')">🎤 Choir</button>
+      <button class="wave-btn" id="preset-glass" onclick="setPreset('glass')">🔮 Glass</button>
+    </div>
+    <button class="sustain-btn" id="stop-btn" onclick="stopAll()">
+      <span>⏹</span> Stop
+    </button>
+  </div>
+
+  <div class="main">
+    <div class="viz-wrap">
+      <canvas id="viz"></canvas>
+    </div>
+
+    <div style="margin-bottom:20px">
+      <div class="section-label">Root Key</div>
+      <div class="key-bar" id="key-bar"></div>
+    </div>
+
+    <div id="chord-board"></div>
+  </div>
+
+  <footer>&copy;2026 Chordly All Rights Reserved</footer>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const SEMITONES={C:0,'C#':1,D:2,'D#':3,E:4,F:5,'F#':6,G:7,'G#':8,A:9,'A#':10,B:11};
+
+let ctx=null,masterGain=null,analyser=null,reverbNode=null,padNodes=[],
+    currentKey='C',currentOct=3,currentWave='sine',
+    volume=0.7,rafId=null,isPlaying=false,
+    padAttack=2.0,padRelease=2.5,lfoDepth=0.15,lfoRate=0.22,crossfadeTime=1.8;
+
+/*  SOUND PRESET  */
+/* 'strings' = warm violin/cello pad  |  'choir' = soft vocal aah  |  'glass' = crystal bell pad */
+let soundPreset='strings';
+
+/*  AUDIO INIT  */
+function initAudio(){
+  if(ctx) return;
+  ctx=new(window.AudioContext||window.webkitAudioContext)();
+
+  /* Master chain: masterGain -> filter -> reverb+dry mix -> analyser -> out */
+  masterGain=ctx.createGain();
+  masterGain.gain.value=volume;
+
+  /* Warm low-pass — cuts harsh highs, keeps silky feel */
+  const lpf=ctx.createBiquadFilter();
+  lpf.type='lowpass'; lpf.frequency.value=3800; lpf.Q.value=0.6;
+
+  /* High-shelf gentle boost for air */
+  const hsf=ctx.createBiquadFilter();
+  hsf.type='highshelf'; hsf.frequency.value=5000; hsf.gain.value=3;
+
+  analyser=ctx.createAnalyser(); analyser.fftSize=2048;
+
+  /* Long hall reverb — 4 sec tail */
+  reverbNode=ctx.createConvolver();
+  _buildReverb(4.2, 0.85);
+
+  const dryGain=ctx.createGain(); dryGain.gain.value=0.55;
+  const wetGain=ctx.createGain(); wetGain.gain.value=0.55;
+
+  masterGain.connect(lpf);
+  lpf.connect(hsf);
+  hsf.connect(dryGain);   dryGain.connect(analyser);
+  hsf.connect(reverbNode); reverbNode.connect(wetGain); wetGain.connect(analyser);
+  analyser.connect(ctx.destination);
+  startViz();
+}
+
+function _buildReverb(secs, decay){
+  const len=Math.floor(ctx.sampleRate*secs);
+  const buf=ctx.createBuffer(2,len,ctx.sampleRate);
+  for(let ch=0;ch<2;ch++){
+    const d=buf.getChannelData(ch);
+    for(let i=0;i<len;i++){
+      /* Schroeder-style: early reflections + exponential tail */
+      const env=Math.pow(1-i/len, decay);
+      const er=i<ctx.sampleRate*0.08 ? (Math.random()*2-1)*0.6 : 0;
+      d[i]=(Math.random()*2-1)*env*0.85 + er;
+    }
+  }
+  reverbNode.buffer=buf;
+}
+
+/*  ADDITIVE VOICE: builds a single note with rich harmonics  */
+function buildVoice(baseFreq, voiceGain, now){
+  const merger=ctx.createGain();
+  merger.gain.value=voiceGain;
+  const oscs=[];
+
+  if(soundPreset==='strings'){
+    /* Violin/cello: strong odd+even harmonics, bright 2nd, warm 3rd, tapering */
+    const harmonics=[
+      {n:1, g:1.00, d:0},
+      {n:2, g:0.55, d:+3},   /* octave, slightly sharp */
+      {n:3, g:0.35, d:-2},   /* fifth */
+      {n:4, g:0.20, d:+4},
+      {n:5, g:0.12, d:-3},
+      {n:6, g:0.07, d:+5},
+      {n:7, g:0.04, d:-4},
+    ];
+    harmonics.forEach(({n,g,d})=>{
+      const o=ctx.createOscillator();
+      const og=ctx.createGain();
+      o.type='sawtooth';
+      o.frequency.value=baseFreq*n;
+      o.detune.value=d;
+      /* Subtle per-harmonic vibrato */
+      const vib=ctx.createOscillator();
+      const vibG=ctx.createGain();
+      vib.type='sine'; vib.frequency.value=5.2+(n*0.15);
+      vibG.gain.value=n===1?6:3;
+      vib.connect(vibG); vibG.connect(o.frequency);
+      og.gain.value=0;
+      og.gain.setValueAtTime(0,now);
+      og.gain.linearRampToValueAtTime(g*0.09, now+padAttack*(0.6+n*0.08));
+      o.connect(og); og.connect(merger);
+      o.start(now); vib.start(now);
+      oscs.push(o,vib);
+    });
+    /* Body resonance: narrow bandpass at ~250Hz */
+    const body=ctx.createBiquadFilter();
+    body.type='bandpass'; body.frequency.value=250; body.Q.value=1.8;
+    merger.connect(body); body.connect(masterGain);
+
+  } else if(soundPreset==='choir'){
+    /* Choir "aah": formant-shaped harmonics mimicking vocal tract */
+    const formants=[
+      {f:baseFreq,   g:1.00, q:1.0},
+      {f:baseFreq*2, g:0.60, q:2.0},
+      {f:800,        g:0.45, q:4.0},   /* F1 aah ~800Hz */
+      {f:1200,       g:0.30, q:5.0},   /* F2 */
+      {f:2700,       g:0.15, q:6.0},   /* F3 */
+    ];
+    formants.forEach(({f,g,q},idx)=>{
+      const o=ctx.createOscillator();
+      const og=ctx.createGain();
+      const bp=ctx.createBiquadFilter();
+      o.type='sawtooth'; o.frequency.value=f;
+      bp.type='bandpass'; bp.frequency.value=f; bp.Q.value=q;
+      /* Choir breath LFO */
+      const breath=ctx.createOscillator();
+      const breathG=ctx.createGain();
+      breath.type='sine'; breath.frequency.value=0.18+(idx*0.04);
+      breathG.gain.value=0.012;
+      breath.connect(breathG); breathG.connect(og.gain);
+      og.gain.value=0;
+      og.gain.setValueAtTime(0,now);
+      og.gain.linearRampToValueAtTime(g*0.11,now+padAttack*(0.5+idx*0.12));
+      o.connect(bp); bp.connect(og); og.connect(merger);
+      o.start(now); breath.start(now);
+      oscs.push(o,breath);
+    });
+    merger.connect(masterGain);
+
+  } else {
+    /* Glass: pure sine fundamentals + high shimmer harmonics */
+    [[1,1.0,0],[2,0.3,8],[4,0.12,-5],[8,0.05,12]].forEach(([n,g,d])=>{
+      const o=ctx.createOscillator();
+      const og=ctx.createGain();
+      o.type='sine'; o.frequency.value=baseFreq*n; o.detune.value=d;
+      og.gain.value=0;
+      og.gain.setValueAtTime(0,now);
+      og.gain.linearRampToValueAtTime(g*0.10,now+padAttack*(0.4+n*0.05));
+      o.connect(og); og.connect(merger);
+      o.start(now); oscs.push(o);
+    });
+    merger.connect(masterGain);
+  }
+
+  return {merger, oscs};
+}
+
+/* Note frequency */
+function freq(semis){return 261.63*Math.pow(2,semis/12)}
+
+/*  PLAY CHORD — infinite ambient pad  */
+function playChord(rootNote,typeName){
+  initAudio();
+  if(ctx.state==='suspended') ctx.resume();
+  const type=CHORD_TYPES[typeName];
+  if(!type) return;
+
+  const now=ctx.currentTime;
+  const rootSemi=SEMITONES[rootNote]+currentOct*12;
+
+  /* Crossfade old pad out gracefully */
+  padNodes.forEach(({merger,oscs})=>{
+    try{
+      merger.gain.cancelScheduledValues(now);
+      merger.gain.setValueAtTime(merger.gain.value,now);
+      merger.gain.linearRampToValueAtTime(0,now+crossfadeTime);
+      oscs.forEach(o=>{try{o.stop(now+crossfadeTime+0.1);}catch(e){}});
+    }catch(e){}
+  });
+  padNodes=[];
+
+  /* Build new voices — two layers slightly detuned for width */
+  type.intervals.forEach((interval,i)=>{
+    const baseFreq=freq(rootSemi+interval-36);
+    const vol=0.22/(i*0.7+1);
+
+    /* Layer A — centre */
+    const a=buildVoice(baseFreq, vol, now);
+    /* Layer B — slightly detuned for stereo width */
+    const b=buildVoice(baseFreq, vol*0.55, now);
+    b.oscs.forEach(o=>{try{o.detune&&(o.detune.value=(o.detune.value||0)-8);}catch(e){}});
+
+    padNodes.push(a,b);
+  });
+
+  isPlaying=true;
+  updateStopBtn(true);
+  const display=`${rootNote}${type.short}`;
+  document.getElementById('chord-display').textContent=display;
+  document.getElementById('chord-name-sub').textContent=`${rootNote} ${type.label}`;
+  document.getElementById('status-txt').textContent=`∞ Playing: ${rootNote} ${type.label} — tap another to switch`;
+}
+
+/* Chord definitions: intervals in semitones from root */
+const CHORD_TYPES={
+  major:   {intervals:[0,4,7,12,16],label:'Major',    short:''},
+  minor:   {intervals:[0,3,7,12,15],label:'Minor',    short:'m'},
+  dom7:    {intervals:[0,4,7,10],   label:'Dom 7',    short:'7'},
+  maj7:    {intervals:[0,4,7,11,16],label:'Major 7',  short:'maj7'},
+  min7:    {intervals:[0,3,7,10],   label:'Minor 7',  short:'m7'},
+  sus2:    {intervals:[0,2,7,12],   label:'Sus 2',    short:'sus2'},
+  sus4:    {intervals:[0,5,7,12],   label:'Sus 4',    short:'sus4'},
+  dim:     {intervals:[0,3,6,9],    label:'Diminished',short:'°'},
+  aug:     {intervals:[0,4,8,12],   label:'Augmented',short:'+'},
+  add9:    {intervals:[0,4,7,14],   label:'Add 9',    short:'add9'},
+  min9:    {intervals:[0,3,7,10,14],label:'Minor 9',  short:'m9'},
+  maj9:    {intervals:[0,4,7,11,14],label:'Major 9',  short:'maj9'},
+  pow5:    {intervals:[0,7,12],     label:'Power',    short:'5'},
+  sixth:   {intervals:[0,4,7,9],    label:'Sixth',    short:'6'},
+  min6:    {intervals:[0,3,7,9],    label:'Minor 6',  short:'m6'},
+};
+
+/* Row config for the board */
+const ROWS=[
+  {label:'Major & Dominant',chords:['major','dom7','maj7','sus2','sus4','sixth','add9','maj9','aug']},
+  {label:'Minor',           chords:['minor','min7','min6','min9']},
+  {label:'Diminished & Power',chords:['dim','pow5']},
+];
+
+/* Class for card styling */
+function cardClass(type){
+  if(['minor','min7','min6','min9'].includes(type)) return 'minor';
+  if(['dim'].includes(type)) return 'dim';
+  return '';
+}
+
+/* Roman numerals by scale degree */
+const SCALE_DEGREES=['I','II','III','IV','V','VI','VII'];
+function scaleDegree(root,key){
+  let d=((SEMITONES[root]-SEMITONES[key])+12)%12;
+  const map={0:'I',1:'♭II',2:'II',3:'♭III',4:'III',5:'IV',6:'♯IV',7:'V',8:'♭VI',9:'VI',10:'♭VII',11:'VII'};
+  return map[d]||'';
+}
+
+/* Note frequency */
+function freq(semis){return 261.63*Math.pow(2,semis/12)}
+
+function stopAll(){
+  if(!ctx) return;
+  const now=ctx.currentTime;
+  padNodes.forEach(({merger,oscs})=>{
+    try{
+      merger.gain.cancelScheduledValues(now);
+      merger.gain.setValueAtTime(merger.gain.value,now);
+      merger.gain.linearRampToValueAtTime(0,now+padRelease);
+      oscs.forEach(o=>{try{o.stop(now+padRelease+0.1);}catch(e){}});
+    }catch(e){}
+  });
+  padNodes=[];
+  isPlaying=false;
+  updateStopBtn(false);
+  document.querySelectorAll('.chord-card.playing').forEach(c=>c.classList.remove('playing'));
+  document.getElementById('chord-display').textContent='—';
+  document.getElementById('chord-name-sub').textContent='tap a chord below';
+  document.getElementById('status-txt').textContent='Ready — tap any chord to begin';
+}
+
+function updateStopBtn(playing){
+  const btn=document.getElementById('stop-btn');
+  if(!btn) return;
+  btn.classList.toggle('on',playing);
+  btn.innerHTML=playing?'<span>⏹</span> Stop Pad':'<span>⏹</span> Stop';
+}
+
+/* Controls */
+function updateVol(v){
+  volume=v/100;
+  if(masterGain) masterGain.gain.value=volume;
+  document.getElementById('vol-val').textContent=v;
+}
+function updateOct(v){currentOct=parseInt(v);document.getElementById('oct-val').textContent=v}
+function updateAttack(v){padAttack=parseFloat(v);document.getElementById('attack-val').textContent=v+'s'}
+function updateLfo(v){
+  lfoRate=parseFloat(v);
+  document.getElementById('lfo-val').textContent=v;
+  /* Update live LFO rates */
+  if(ctx) padNodes.forEach(({lfo},i)=>{
+    try{lfo.frequency.setValueAtTime(lfoRate+(i*0.03),ctx.currentTime);}catch(e){}
+  });
+}
+function setPreset(p){
+  soundPreset=p;
+  document.querySelectorAll('.wave-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('preset-'+p).classList.add('active');
+}
+function toggleSustain(){}
+function setMode(m){
+  document.querySelectorAll('.nav-pill').forEach(b=>b.classList.remove('active'));
+  event.target.classList.add('active');
+}
+
+/* Key bar */
+function buildKeyBar(){
+  const bar=document.getElementById('key-bar');
+  bar.innerHTML='';
+  NOTES.forEach(n=>{
+    const b=document.createElement('button');
+    b.className='key-btn'+(n===currentKey?' active':'');
+    b.textContent=n;
+    b.onclick=()=>{currentKey=n;buildKeyBar();buildBoard()};
+    bar.appendChild(b);
+  });
+}
+
+/* Chord board */
+function buildBoard(){
+  const board=document.getElementById('chord-board');
+  board.innerHTML='';
+  ROWS.forEach(row=>{
+    const sec=document.createElement('div');sec.className='chord-section';
+    const lbl=document.createElement('div');lbl.className='section-label';lbl.textContent=row.label;
+    sec.appendChild(lbl);
+
+    const grid=document.createElement('div');grid.className='chord-row';
+
+    row.chords.forEach(typeName=>{
+      const type=CHORD_TYPES[typeName];
+      const rootNote=currentKey;
+      const card=document.createElement('div');
+      card.className='chord-card '+cardClass(typeName);
+      card.innerHTML=`
+        <div class="chord-numeral">${scaleDegree(rootNote,currentKey)}</div>
+        <div class="chord-root">${rootNote}${type.short||''}</div>
+        <div class="chord-type">${type.label}</div>
+      `;
+      card.addEventListener('click',e=>{
+        rippleEffect(card,e);
+        playChord(rootNote,typeName);
+        highlightCard(card);
+      });
+      card.addEventListener('mouseenter',()=>showTooltip(card,`${rootNote} ${type.label}`));
+      card.addEventListener('mouseleave',()=>hideTooltip());
+      grid.appendChild(card);
+    });
+
+    /* Also add all 12 notes for the selected type in the major row */
+    if(row.label==='Major & Dominant'){
+      /* Add "All Notes" sub-row */
+      const allSec=document.createElement('div');
+      allSec.className='section-label';allSec.style.marginTop='20px';
+      allSec.textContent='All Keys — Major';
+      sec.appendChild(grid);
+      sec.appendChild(allSec);
+
+      const allGrid=document.createElement('div');allGrid.className='chord-row';
+      NOTES.forEach(note=>{
+        const card=document.createElement('div');
+        card.className='chord-card';
+        card.innerHTML=`<div class="chord-root" style="font-size:18px">${note}</div><div class="chord-type">Major</div>`;
+        card.addEventListener('click',e=>{rippleEffect(card,e);playChord(note,'major');highlightCard(card)});
+        card.addEventListener('mouseenter',()=>showTooltip(card,`${note} Major`));
+        card.addEventListener('mouseleave',()=>hideTooltip());
+        allGrid.appendChild(card);
+      });
+      sec.appendChild(allGrid);
+      board.appendChild(sec);
+      return;
+    }
+    sec.appendChild(grid);
+    board.appendChild(sec);
+  });
+}
+
+function highlightCard(card){
+  document.querySelectorAll('.chord-card.playing').forEach(c=>c.classList.remove('playing'));
+  card.classList.add('playing');
+  /* stays lit — removed on stopAll */
+}
+
+function rippleEffect(el,e){
+  const r=document.createElement('div');r.className='ripple';
+  const rect=el.getBoundingClientRect();
+  const size=Math.max(rect.width,rect.height);
+  r.style.cssText=`width:${size}px;height:${size}px;left:${e.clientX-rect.left-size/2}px;top:${e.clientY-rect.top-size/2}px`;
+  el.appendChild(r);setTimeout(()=>r.remove(),500);
+}
+
+/* Tooltip */
+let tooltipEl=document.getElementById('tooltip');
+function showTooltip(el,text){
+  tooltipEl.textContent=text;tooltipEl.style.opacity='1';
+  const rect=el.getBoundingClientRect();
+  tooltipEl.style.left=rect.left+'px';tooltipEl.style.top=(rect.top-36)+'px';
+}
+function hideTooltip(){tooltipEl.style.opacity='0'}
+
+/* Visualizer */
+function startViz(){
+  const canvas=document.getElementById('viz');
+  const c=canvas.getContext('2d');
+  function draw(){
+    rafId=requestAnimationFrame(draw);
+    const W=canvas.parentElement.clientWidth;const H=70;
+    canvas.width=W;canvas.height=H;
+    const buf=new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteTimeDomainData(buf);
+    c.clearRect(0,0,W,H);
+    c.strokeStyle='rgba(167,139,250,0.7)';c.lineWidth=1.5;
+    c.beginPath();
+    const sl=buf.length/W;
+    for(let x=0;x<W;x++){
+      const v=buf[Math.floor(x*sl)]/128-1;
+      const y=v*(H/2)*0.85+H/2;
+      x===0?c.moveTo(x,y):c.lineTo(x,y);
+    }
+    c.stroke();
+    /* Glow line */
+    c.strokeStyle='rgba(56,189,248,0.25)';c.lineWidth=4;
+    c.beginPath();
+    for(let x=0;x<W;x++){
+      const v=buf[Math.floor(x*sl)]/128-1;
+      const y=v*(H/2)*0.85+H/2;
+      x===0?c.moveTo(x,y):c.lineTo(x,y);
+    }
+    c.stroke();
+  }
+  draw();
+}
+
+/* Init */
+buildKeyBar();buildBoard();
+</script>
+</body>
+</html>
